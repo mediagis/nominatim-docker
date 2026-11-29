@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Keeps uv.lock up to date. Nominatim itself is updated with each release, together with
+  # NOMINATIM_VERSION in the Dockerfile.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: nominatim-db
+      - dependency-name: nominatim-api
+    groups:
+      python-dependencies:
+        patterns:
+          - "*"

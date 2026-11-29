@@ -27,13 +27,8 @@ RUN  \
     && apt-get -y install \
         -o APT::Install-Recommends="false" \
         -o APT::Install-Suggests="false" \
-        # Build tools from sources. \
-        build-essential \
         osm2pgsql \
-        pkg-config \
-        libicu-dev \
-        python3-dev \
-        python3-pip \
+        # PyICU, built against the system ICU. The other Python packages come from uv.lock.
         python3-icu \
         # PostgreSQL.
         postgresql-postgis \
@@ -53,27 +48,22 @@ RUN true \
 ARG NOMINATIM_VERSION
 ARG USER_AGENT
 
-# Nominatim install.
-RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked pip install --break-system-packages \
-    nominatim-db==$NOMINATIM_VERSION \
-    osmium \
-    psycopg[binary] \
-    falcon \
-    uvicorn \
-    gunicorn \
-    nominatim-api==$NOMINATIM_VERSION
-
-
-# remove build-only packages
-RUN true \
-    # Remove development and unused packages.
-    && apt-get -y remove --purge --auto-remove \
-        build-essential \
-    # Clear temporary files and directories.
-    && rm -rf \
-        /tmp/* \
-        /var/tmp/* \
-    && pip cache purge
+# Nominatim install. The Python dependencies and their versions are locked in uv.lock; see
+# README.md for how to update them. Every locked package has a wheel for amd64 and arm64, so
+# nothing is compiled. uv is only mounted for this step and isn't part of the image.
+COPY pyproject.toml uv.lock /tmp/nominatim-deps/
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    --mount=from=ghcr.io/astral-sh/uv:0.11.26,source=/uv,target=/usr/local/bin/uv \
+    set -e; \
+    cd /tmp/nominatim-deps; \
+    uv export --frozen --no-emit-project --format requirements-txt -o requirements.txt; \
+    if ! grep -q "^nominatim-db==${NOMINATIM_VERSION} " requirements.txt; then \
+        echo "uv.lock doesn't pin nominatim-db==${NOMINATIM_VERSION}, run 'uv lock'" >&2; \
+        exit 1; \
+    fi; \
+    UV_LINK_MODE=copy uv pip install --system --break-system-packages --require-hashes \
+        --no-deps --compile-bytecode -r requirements.txt; \
+    rm -rf /tmp/nominatim-deps
 
 # Postgres config overrides to improve import performance (but reduce crash recovery safety)
 COPY conf.d/postgres-import.conf /etc/postgresql/16/main/conf.d/postgres-import.conf.disabled

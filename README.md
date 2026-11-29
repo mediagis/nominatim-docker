@@ -46,6 +46,15 @@ The downside is that this makes the Dockerfile quite complex and harder to modif
 If you're looking for a project which separates the individual concepts into separate containers, check out
 https://github.com/smithmicro/n7m.
 
+# Python dependencies
+
+The Python packages in the image and their exact versions are locked in `uv.lock`, generated from `pyproject.toml` with [uv](https://docs.astral.sh/uv/).
+
+- **New Nominatim release:** change `NOMINATIM_VERSION` in the `Dockerfile` and the `nominatim-db` and `nominatim-api` versions in `pyproject.toml`, then run `uv lock`. The build fails if `uv.lock` doesn't match `NOMINATIM_VERSION`.
+- **Updating the other packages:** run `uv lock --upgrade`, or `uv lock --upgrade-package <name>` for one package. Dependabot opens these updates once a month.
+
+PyICU and pyosmium aren't in the lock: they come from Ubuntu's `python3-icu` and `python3-pyosmium` packages, which match the system ICU and libosmium.
+
 # Contributors
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):

@@ -1,0 +1,17 @@
+[project]
+name = "nominatim-docker"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+    "nominatim-db==5.3.3",  # keep in sync with NOMINATIM_VERSION in the Dockerfile
+    "nominatim-api==5.3.3",  # keep in sync with NOMINATIM_VERSION in the Dockerfile
+    "psycopg[binary]",
+    "falcon",
+    "uvicorn",
+    "gunicorn",
+]
+
+[tool.uv]
+package = false
+# PyICU comes from Ubuntu's python3-icu, built against the system ICU.
+override-dependencies = ["pyicu; sys_platform == 'never'"]
