@@ -68,6 +68,12 @@ tail -Fv /var/log/postgresql/postgresql-16-main.log &
 tailpid=${!}
 
 if [ "$WARMUP_ON_STARTUP" = "true" ]; then
+  # Use long timeouts only for the warmup, then restore the user-provided values
+  # (or leave them unset so Nominatim defaults apply) for the API server.
+  USER_QUERY_TIMEOUT_SET=${NOMINATIM_QUERY_TIMEOUT+x}
+  USER_REQUEST_TIMEOUT_SET=${NOMINATIM_REQUEST_TIMEOUT+x}
+  USER_QUERY_TIMEOUT=$NOMINATIM_QUERY_TIMEOUT
+  USER_REQUEST_TIMEOUT=$NOMINATIM_REQUEST_TIMEOUT
   export NOMINATIM_QUERY_TIMEOUT=600
   export NOMINATIM_REQUEST_TIMEOUT=3600
   if [ "$REVERSE_ONLY" = "true" ]; then
@@ -77,8 +83,16 @@ if [ "$WARMUP_ON_STARTUP" = "true" ]; then
     echo "Warm database caches for search and reverse queries"
     sudo -H -E -u nominatim nominatim admin --warm > /dev/null
   fi
-  export NOMINATIM_QUERY_TIMEOUT=10
-  export NOMINATIM_REQUEST_TIMEOUT=60
+  if [ -n "$USER_QUERY_TIMEOUT_SET" ]; then
+    export NOMINATIM_QUERY_TIMEOUT=$USER_QUERY_TIMEOUT
+  else
+    unset NOMINATIM_QUERY_TIMEOUT
+  fi
+  if [ -n "$USER_REQUEST_TIMEOUT_SET" ]; then
+    export NOMINATIM_REQUEST_TIMEOUT=$USER_REQUEST_TIMEOUT
+  else
+    unset NOMINATIM_REQUEST_TIMEOUT
+  fi
   echo "Warming finished"
 else
   echo "Skipping cache warmup"
